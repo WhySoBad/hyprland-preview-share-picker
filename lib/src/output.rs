@@ -29,9 +29,11 @@ pub struct Output {
     pub x: i32,
     /// Position on the y-axis in global compositor space.
     pub y: i32,
-    /// Width of the output in millimeters.
+    /// Width of the output in millimeters, or zero when unknown.
+    #[builder(default)]
     pub physical_width: i32,
-    /// Height of the output in millimeters.
+    /// Height of the output in millimeters, or zero when unknown.
+    #[builder(default)]
     pub physical_height: i32,
     /// Width of the output in pixels.
     pub width: i32,
