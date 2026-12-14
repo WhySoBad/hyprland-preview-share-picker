@@ -149,6 +149,42 @@ screencopy {
 
 After changing the config the portal needs to be restarted.
 
+### Sharing workspaces
+
+On Hyprland 0.57 or newer with XDPH 1.5.0 or newer, the Workspaces page displays the shareable workspaces supplied by the portal, sorted numerically for numbered workspaces and alphabetically for named workspaces.
+When more than one output is represented, output names appear alongside workspace names. Older portals that do not advertise workspaces omit the page.
+
+Previews capture the full workspace, including wallpaper and desktop layers, before the picker is shown so it cannot appear in its own thumbnails.
+If a preview cannot be captured within the startup deadline, the workspace remains selectable.
+
+The workspace page uses the existing window card layout and click settings.
+Set `default_page: workspaces` to open it by default when available.
+
+#### Empty and inactive workspaces
+
+Selecting a workspace keeps sharing that workspace when switching to another one. However, workspace availability and rendering are controlled by Hyprland, not the picker.
+
+- Empty workspaces are offered only when they exist in the compositor. An unused workspace number shown by a desktop shell may not yet exist. To keep a workspace available even when empty, make it persistent.
+- Some applications stop producing fresh frames when their workspace is inactive. The `render_unfocused` window rule can help keep affected windows updating.
+
+For a dedicated sharing workspace (for example, workspace 5), these optional rules can be added to your Hyprland Lua configuration:
+
+```lua
+hl.workspace_rule({
+    workspace = "5",
+    persistent = true,
+})
+
+hl.window_rule({
+    match = { workspace = "5" },
+    render_unfocused = true,
+})
+```
+
+See the [Hyprland window rules documentation](https://wiki.hypr.land/0.57.0/configuring/core/rules/window-rules/) for more information about `render_unfocused`.
+
+Note that native full-workspace capture can also include output-global desktop elements, such as panels, layer-shell surfaces and pinned windows. Consider this when selecting a workspace containing or associated with sensitive content.
+
 ## Configuration
 
 The default configuration path is `$XDG_CONFIG_DIR/hyprland-preview-share-picker/config.yaml` with a fallback to `~/.config/hyprland-preview-share-picker/config.yaml`.
@@ -199,13 +235,13 @@ classes:
   restore_button: restore-button
 
 windows:
-  # minimum amount of image cards per row on the windows page
+  # minimum amount of image cards per row on the windows and workspaces pages
   min_per_row: 3
-  # maximum amount of image cards per row on the windows page
+  # maximum amount of image cards per row on the windows and workspaces pages
   max_per_row: 999
-  # number of clicks needed to select a window
+  # number of clicks needed to select a window or workspace
   clicks: 2
-  # spacing in pixels between the window cards
+  # spacing in pixels between the window and workspace cards
   spacing: 12
 
 outputs:

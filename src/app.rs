@@ -15,6 +15,7 @@ use gtk4::{
 };
 use gtk4_layer_shell::*;
 use hyprland_preview_share_picker_lib::toplevel::Toplevel;
+use hyprland_preview_share_picker_lib::workspace::Workspace;
 use rsass::{compile_scss, output};
 use wayland_client::Connection;
 
@@ -23,6 +24,7 @@ use crate::views::View;
 use crate::views::outputs::OutputsView;
 use crate::views::region::RegionView;
 use crate::views::windows::WindowsView;
+use crate::views::workspaces::WorkspacesView;
 
 const APP_ID: &str = "ch.wysbd.hyprland-preview-share-picker";
 
@@ -31,7 +33,13 @@ pub struct App {
 }
 
 impl App {
-    pub fn build(interactive_debug: bool, config: Config, toplevels: Vec<Toplevel>, restore_token: bool) -> Self {
+    pub fn build(
+        interactive_debug: bool,
+        config: Config,
+        toplevels: Vec<Toplevel>,
+        workspaces: Vec<Workspace>,
+        restore_token: bool,
+    ) -> Self {
         let gtk_app = Application::builder().application_id(APP_ID).build();
 
         let app = Self { gtk_app };
@@ -54,7 +62,7 @@ impl App {
 
         app.gtk_app.connect_activate(move |app| {
             log::debug!("gtk app is activated");
-            build_ui(app, &config, &toplevels, restore_token);
+            build_ui(app, &config, &toplevels, &workspaces, restore_token);
         });
 
         app
@@ -66,7 +74,13 @@ impl App {
     }
 }
 
-fn build_ui(app: &Application, config: &Config, toplevels: &[Toplevel], default_restore_token: bool) {
+fn build_ui(
+    app: &Application,
+    config: &Config,
+    toplevels: &[Toplevel],
+    workspaces: &[Workspace],
+    default_restore_token: bool,
+) {
     let window = build_window(app, config);
     log::debug!("built application window");
     let window_container = Box::new(gtk4::Orientation::Vertical, 0);
@@ -119,6 +133,14 @@ fn build_ui(app: &Application, config: &Config, toplevels: &[Toplevel], default_
             }
         }
         Err(err) => log::error!("unable to build outputs view: {err}"),
+    }
+
+    if !workspaces.is_empty() {
+        let view = WorkspacesView::new(workspaces, config);
+        let page_num = notebook.append_page(&view.build(), Some(&view.label()));
+        if let config::Page::Workspaces = config.default_page {
+            notebook.set_current_page(Some(page_num));
+        }
     }
 
     match RegionView::new(config) {

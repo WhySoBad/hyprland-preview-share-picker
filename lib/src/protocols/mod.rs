@@ -1,1 +1,2 @@
 pub mod hyprland_toplevel_export_v1;
+pub mod hyprland_workspace_image_capture_source_v1;

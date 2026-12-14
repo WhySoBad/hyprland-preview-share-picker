@@ -1129,9 +1129,11 @@ dependencies = [
  "image",
  "log",
  "memfd",
+ "rustix",
  "thiserror",
  "wayland-backend",
  "wayland-client",
+ "wayland-protocols",
  "wayland-protocols-wlr",
  "wayland-scanner",
 ]

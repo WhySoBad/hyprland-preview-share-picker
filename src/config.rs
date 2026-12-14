@@ -266,5 +266,6 @@ pub enum Page {
     #[default]
     Windows,
     Outputs,
+    Workspaces,
     Region,
 }

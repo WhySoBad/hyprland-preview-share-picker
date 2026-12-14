@@ -5,6 +5,8 @@ pub mod image;
 pub mod output;
 mod protocols;
 pub mod toplevel;
+pub mod workspace;
+pub mod workspace_capture;
 
 #[derive(Default)]
 struct Frame {

@@ -41,3 +41,32 @@ fn main() {
     // do something with the image
 }
 ```
+
+### Workspace previews
+
+On Hyprland with the native workspace capture protocols, a workspace-aware
+desktop portal supplies a list of shareable workspaces. Reuse one
+`WorkspaceManager` to capture their previews sequentially:
+
+```rust
+use hyprland_preview_share_picker_lib::{
+    image::Image, workspace::Workspace, workspace_capture::WorkspaceManager,
+};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let list = std::env::var("XDPH_WORKSPACE_SHARING_LIST_V3")?;
+    let mut manager = WorkspaceManager::new()?;
+    for workspace in Workspace::parse_list_v3(&list) {
+        let image = Image::new(manager.capture_frame(&workspace)?)?;
+        // Display image; workspace.selection() returns the portal's selection string.
+    }
+    Ok(())
+}
+```
+
+The manager resolves workspace names and output membership using native
+Wayland handles, captures the full workspace scene, and bounds its event waits.
+A missing protocol, disappeared workspace, or failed frame returns an error.
+Use `new_until` and `capture_frame_until` with a shared deadline to bound a
+batch of captures. Full-scene previews should be captured before showing the
+picker to avoid including its own surface.

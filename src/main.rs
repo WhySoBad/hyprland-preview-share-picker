@@ -5,6 +5,7 @@ use clap::Parser;
 use cli::Cli;
 use config::Config;
 use hyprland_preview_share_picker_lib::toplevel::Toplevel;
+use hyprland_preview_share_picker_lib::workspace::Workspace;
 use log::LevelFilter;
 use schemars::r#gen::SchemaSettings;
 
@@ -44,7 +45,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             log::debug!("using config: {config:#?}");
             log::debug!("got toplevels {toplevels:#?}");
 
-            let app = App::build(cli.inspect, config, toplevels, cli.allow_token_by_default);
+            let mut workspaces = match std::env::var("XDPH_WORKSPACE_SHARING_LIST_V3") {
+                Ok(list) => Workspace::parse_list_v3(&list),
+                Err(_) => Workspace::parse_list_v2(&std::env::var("XDPH_WORKSPACE_SHARING_LIST_V2").unwrap_or_default()),
+            };
+            Workspace::sort_by_name(&mut workspaces);
+            let app = App::build(cli.inspect, config, toplevels, workspaces, cli.allow_token_by_default);
             app.run();
         }
         Some(cli::Command::Schema) => {
