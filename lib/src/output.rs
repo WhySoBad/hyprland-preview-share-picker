@@ -229,7 +229,10 @@ impl OutputManager {
             output.height(height);
             output.wl_output(wl_output.clone());
 
-            self.outputs.push(output.build().expect("all fields should be populated"));
+            match output.build() {
+                Ok(output) => self.outputs.push(output),
+                Err(err) => log::error!("skipping output {:?}: {err}", output.name),
+            }
 
             false
         });
