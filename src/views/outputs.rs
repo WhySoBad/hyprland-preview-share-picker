@@ -276,7 +276,7 @@ impl<'a> OutputCard<'a> {
 
         let gesture = GestureClick::new();
         gesture.set_propagation_phase(gtk4::PropagationPhase::Capture);
-        let clicks = self.config.windows.clicks;
+        let clicks = self.config.outputs.clicks;
         let name = &self.output.name;
         gesture.connect_released(clone!(
             #[strong]
