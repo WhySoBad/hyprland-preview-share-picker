@@ -88,10 +88,14 @@ fn build_ui(app: &Application, config: &Config, toplevels: &[Toplevel], default_
             restore_token,
             move |_: &ApplicationWindow, _, parameter| {
                 let allow_restore_token = *restore_token.borrow();
-                let parameter = parameter
-                    .expect("win.select called without parameter")
-                    .get::<String>()
-                    .expect("parameter of win.select action should be a string");
+                let Some(parameter) = parameter else {
+                    log::error!("win.select called without parameter");
+                    return;
+                };
+                let Some(parameter) = parameter.get::<String>() else {
+                    log::error!("parameter of win.select action should be a string");
+                    return;
+                };
                 println!("[SELECTION]{}/{parameter}", if allow_restore_token { "r" } else { "" });
                 exit(0);
             }

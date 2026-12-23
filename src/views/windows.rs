@@ -58,8 +58,11 @@ impl View for WindowsView<'_> {
             container.insert(&card, 0);
         });
 
-        // if there are less cards than max, spread them evenly on a single row
-        container.set_max_children_per_line(self.config.windows.max_per_row.min(cards));
+        // if there are less cards than max, spread them evenly on a single row.
+        // GTK asserts n_children > 0 for set_max_children_per_line — skip when empty.
+        if cards > 0 {
+            container.set_max_children_per_line(self.config.windows.max_per_row.min(cards));
+        }
 
         scrolled_window
     }
@@ -135,17 +138,16 @@ impl<'a> WindowCard<'a> {
         gesture.connect_released(move |gesture, n, _, _| {
             if n as i64 == clicks as i64
                 && let Some(widget) = gesture.widget()
+                && let Err(err) = widget.activate_action("win.select", Some(&format!("window:{id}").to_variant()))
             {
-                widget
-                    .activate_action("win.select", Some(&format!("window:{id}").to_variant()))
-                    .expect("select action should be registered on the window")
+                log::error!("unable to activate win.select for window {id}: {err}");
             }
         });
         container.add_controller(gesture);
         container.connect_activate(move |child| {
-            child
-                .activate_action("win.select", Some(&format!("window:{id}").to_variant()))
-                .expect("select action should be registered on the window")
+            if let Err(err) = child.activate_action("win.select", Some(&format!("window:{id}").to_variant())) {
+                log::error!("unable to activate win.select for window {id}: {err}");
+            }
         });
         container
     }

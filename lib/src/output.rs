@@ -22,17 +22,33 @@ pub struct Output {
     /// Unique name of the output.
     pub name: String,
     /// Human-readable description of the output.
+    ///
+    /// Defaults to an empty string when the compositor omits it.
+    #[builder(default)]
     pub description: String,
     /// Scale of the output in global compositor space.
+    ///
+    /// Defaults to `1.0` when the compositor omits scale (e.g. some headless outputs).
+    #[builder(default = "1.0")]
     pub scale: f64,
     /// Position on the x-axis in global compositor space.
+    ///
+    /// Defaults to `0` when position events are missing.
+    #[builder(default)]
     pub x: i32,
     /// Position on the y-axis in global compositor space.
+    ///
+    /// Defaults to `0` when position events are missing.
+    #[builder(default)]
     pub y: i32,
     /// Width of the output in millimeters, or zero when unknown.
+    ///
+    /// Headless and virtual outputs often omit `physical_size` entirely.
     #[builder(default)]
     pub physical_width: i32,
     /// Height of the output in millimeters, or zero when unknown.
+    ///
+    /// Headless and virtual outputs often omit `physical_size` entirely.
     #[builder(default)]
     pub physical_height: i32,
     /// Width of the output in pixels.
@@ -40,6 +56,9 @@ pub struct Output {
     /// Height of the output in pixels.
     pub height: i32,
     /// Transformation applied to the output.
+    ///
+    /// Defaults to [`Transform::Normal`] when the compositor omits transform.
+    #[builder(default = "Transform::Normal")]
     pub transform: Transform,
     /// Underlying `wl_output` object.
     pub wl_output: WlOutput,
@@ -229,7 +248,13 @@ impl OutputManager {
             output.height(height);
             output.wl_output(wl_output.clone());
 
-            self.outputs.push(output.build().expect("all fields should be populated"));
+            // Never panic on the Wayland dispatch path: skip incomplete heads so
+            // remaining outputs stay selectable (important for headless/virtual
+            // outputs that omit optional metadata such as physical_size).
+            match output.build() {
+                Ok(built) => self.outputs.push(built),
+                Err(err) => log::error!("skipping incomplete output {name}: {err}"),
+            }
 
             false
         });
@@ -428,3 +453,59 @@ delegate_noop!(OutputManager: ignore WlShm);
 delegate_noop!(OutputManager: ignore WlShmPool);
 delegate_noop!(OutputManager: ignore WlBuffer);
 delegate_noop!(OutputManager: ignore ZwlrScreencopyManagerV1);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Headless / virtual outputs often omit `physical_size`. Building an
+    /// [`Output`] without setting physical dimensions must not fail for that
+    /// reason — only truly required fields (name, pixel size, wl_output) may
+    /// remain unset here.
+    #[test]
+    fn output_builder_allows_missing_physical_size() {
+        let err = OutputBuilder::default()
+            .name("AIRPLAY".into())
+            .description("Headless output".into())
+            .scale(1.0)
+            .x(0)
+            .y(0)
+            .width(1920)
+            .height(1080)
+            .transform(Transform::Normal)
+            // intentionally omit physical_width, physical_height, and wl_output
+            .build()
+            .expect_err("wl_output is still required for a complete Output");
+
+        match err {
+            OutputBuilderError::UninitializedField(field) => {
+                assert_eq!(
+                    field, "wl_output",
+                    "missing physical size must default; only wl_output should remain required, got {field}"
+                );
+            }
+            other => panic!("unexpected builder error: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn output_builder_defaults_optional_metadata() {
+        let err = OutputBuilder::default()
+            .name("HEADLESS-1".into())
+            .width(1280)
+            .height(720)
+            // omit description, scale, x, y, transform, physical size, wl_output
+            .build()
+            .expect_err("wl_output is still required for a complete Output");
+
+        match err {
+            OutputBuilderError::UninitializedField(field) => {
+                assert_eq!(
+                    field, "wl_output",
+                    "optional metadata must default; only wl_output should remain required, got {field}"
+                );
+            }
+            other => panic!("unexpected builder error: {other:?}"),
+        }
+    }
+}

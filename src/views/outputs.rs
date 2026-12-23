@@ -136,11 +136,17 @@ mod area {
 
         /// Get the overall rectangular geometry of the area spanned by
         /// all outputs of the [`OutputArea`].
+        ///
+        /// Returns a zero-sized geometry when there are no outputs so the UI
+        /// can still render an empty page instead of panicking.
         fn calculate_geometry(outputs: Values<String, Geometry>) -> Geometry {
-            let min_x = outputs.clone().min_by_key(|(x, _, _, _)| x).map(|(x, _, _, _)| *x).unwrap();
-            let min_y = outputs.clone().min_by_key(|(_, y, _, _)| y).map(|(_, y, _, _)| *y).unwrap();
-            let max_x = outputs.clone().max_by_key(|(x, _, width, _)| x + width).map(|(x, _, width, _)| x + width).unwrap();
-            let max_y = outputs.max_by_key(|(_, y, _, height)| y + height).map(|(_, y, _, height)| y + height).unwrap();
+            let Some(min_x) = outputs.clone().min_by_key(|(x, _, _, _)| x).map(|(x, _, _, _)| *x) else {
+                return (0, 0, 0, 0);
+            };
+            let min_y = outputs.clone().min_by_key(|(_, y, _, _)| y).map(|(_, y, _, _)| *y).unwrap_or(0);
+            let max_x =
+                outputs.clone().max_by_key(|(x, _, width, _)| x + width).map(|(x, _, width, _)| x + width).unwrap_or(min_x);
+            let max_y = outputs.max_by_key(|(_, y, _, height)| y + height).map(|(_, y, _, height)| y + height).unwrap_or(min_y);
 
             (min_x, min_y, max_x - min_x, max_y - min_y)
         }
@@ -284,10 +290,9 @@ impl<'a> OutputCard<'a> {
             move |gesture, n, _, _| {
                 if n as i64 == clicks as i64
                     && let Some(widget) = gesture.widget()
+                    && let Err(err) = widget.activate_action("win.select", Some(&format!("screen:{name}").to_variant()))
                 {
-                    widget
-                        .activate_action("win.select", Some(&format!("screen:{name}").to_variant()))
-                        .expect("select action should be registered on the window")
+                    log::error!("unable to activate win.select for output {name}: {err}");
                 }
             }
         ));
@@ -296,9 +301,9 @@ impl<'a> OutputCard<'a> {
             #[strong]
             name,
             move |child| {
-                child
-                    .activate_action("win.select", Some(&format!("screen:{name}").to_variant()))
-                    .expect("select action should be registered on the window")
+                if let Err(err) = child.activate_action("win.select", Some(&format!("screen:{name}").to_variant())) {
+                    log::error!("unable to activate win.select for output {name}: {err}");
+                }
             }
         ));
         container

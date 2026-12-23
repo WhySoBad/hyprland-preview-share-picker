@@ -55,8 +55,11 @@ impl View for RegionView<'_> {
                             let region = String::from_utf8_lossy(&output.stdout);
                             let region = region.trim();
                             if region_regex.is_match(region) {
-                                root.activate_action("win.select", Some(&format!("region:{region}").to_variant()))
-                                    .expect("select action should be registered on the window");
+                                if let Err(err) =
+                                    root.activate_action("win.select", Some(&format!("region:{region}").to_variant()))
+                                {
+                                    log::error!("unable to activate win.select for region {region}: {err}");
+                                }
                             } else {
                                 log::error!(
                                     "region command returned output '{region}': expected '<output>@<x>,<y>,<w>,<h>'"
